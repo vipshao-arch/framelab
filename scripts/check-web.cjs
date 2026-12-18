@@ -8,8 +8,11 @@ const {chromium} = require('playwright');
   for(const name of ['', 'app.js', 'browser-api.js', 'formats.json', 'vendor/ffmpeg.js', 'vendor/814.ffmpeg.js', 'vendor/ffmpeg-core.js', 'vendor/ffmpeg-core.wasm']){
     const response = await fetch(new URL(name,url));
     assert.equal(response.status,200,`HTTP ${name}`);
-    if(name.endsWith('.wasm'))assert.ok(Number(response.headers.get('content-length'))>30000000);
-    await response.body.cancel();
+    if(name.endsWith('.wasm')){
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      assert.ok(bytes.length>30000000);
+      assert.deepEqual(Array.from(bytes.slice(0,4)),[0,97,115,109]);
+    }else await response.body.cancel();
   }
   let executablePath=process.env.CHROMIUM_PATH;
   if(!executablePath&&process.platform==='win32'){
