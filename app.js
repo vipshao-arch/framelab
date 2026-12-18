@@ -1,5 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const browserMode = window.FrameLabBrowser;
+const apiFetch = (...args) => browserMode ? browserMode.fetch(...args) : fetch(...args);
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 let opts = {};
 const presets = {standard:[['h264',18],['h265',23],['vp9',32],['av1',28]],quality:[['vp9',15],['vp9',32],['vp9',48]],chroma:[['h264',18],['h264',18,'444'],['h265',23],['av1',28]],legacy:[['vp8',10],['mpeg4',4],['mpeg2',4],['theora',7]],editing:[['prores',0,'422'],['prores',2,'422'],['prores',3,'422'],['ffv1',0,'444']]};
@@ -20,7 +22,7 @@ function parameterTag(v){
 }
 const tag = v => `${v.label} · ${parameterTag(v)}`;
 const statusText = {queued:'等待转码',probing:'分析视频',running:'正在转码',done:'任务完成',failed:'处理失败'};
-const endpoint = (kind,key) => `/api/jobs/${state.id}/${kind}/${key}`;
+const endpoint = (kind,key) => browserMode && kind==='media' ? browserMode.media(state.id,key) : `/api/jobs/${state.id}/${kind}/${key}`;
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
 let resultSignature = '';
 
@@ -58,7 +60,7 @@ function settings(){
     head.append(make('span','scheme-number',String(i+1).padStart(2,'0')));
     const codec=make('select'); codec.setAttribute('aria-label',`方案 ${i+1} 编码`);
     for(const k of Object.keys(opts)) {
-      const option=new Option(`${opts[k].label} · ${opts[k].ext.toUpperCase()}${opts[k].available?'':'（本机缺少）'}`,k);
+      const option=new Option(`${opts[k].label} · ${opts[k].ext.toUpperCase()}${opts[k].available?'':browserMode?'（网页引擎不支持）':'（本机缺少）'}`,k);
       option.disabled=!opts[k].available; codec.add(option);
     }
     codec.value=row.codec;
@@ -109,11 +111,11 @@ function settings(){
 }
 function audioLabel(encoder){return {aac:'AAC 128 kbps',libopus:'Opus 128 kbps',libvorbis:'Vorbis 128 kbps',mp2:'MP2 128 kbps',pcm_s16le:'PCM 16-bit（不设压缩码率）'}[encoder]||encoder;}
 function formatGuide(){
-  $('format-count').textContent=`本机可用 ${state.enabled.length} / ${Object.keys(opts).length} 种`;
+  $('format-count').textContent=`${browserMode?'网页':'本机'}可用 ${state.enabled.length} / ${Object.keys(opts).length} 种`;
   const root=$('format-guide');root.replaceChildren();
   for(const [key,spec] of Object.entries(opts)){
     const tr=make('tr'), identity=make('td');identity.append(make('strong','',spec.label),make('small','',`${spec.ext.toUpperCase()} · ${spec.encoder}`));
-    const available=make('td',spec.available?'saved':'larger',spec.available?'可用':`缺少 ${spec.encoder}`);
+    const available=make('td',spec.available?'saved':'larger',spec.available?'可用':browserMode?'网页引擎不支持':`缺少 ${spec.encoder}`);
     const use=make('td','',spec.description), params=make('td'), q=spec.quality;
     params.append(make('p','',`${q.label}${q.label==='无损'?'':` ${q.min}–${q.max}`}：${q.hint}`));
     if(spec.bitrate)params.append(make('p','',`目标视频码率 ${spec.bitrate.min}–${spec.bitrate.max} kbps：${spec.bitrate.hint}`));
@@ -124,11 +126,12 @@ function formatGuide(){
 }
 function selectFile(file){
   if(!file||state.busy) return;
-  if(!file.size||file.size>state.limit) return notice('请选择非空视频，单个文件最大 1 GB。',true);
+  if(!file.size||file.size>state.limit) return notice(`请选择非空视频，单个文件最大 ${size(state.limit)}。`,true);
   state.file=file; $('file-title').textContent=file.name; $('file-detail').textContent=`${size(file.size)} · 已选择本机文件`;
   notice(); buttons();
 }
 function request(target,payload,file){
+  if(browserMode)return browserMode.request(payload,file,target==='/api/demo');
   return new Promise((resolve,reject)=>{
     const xhr=new XMLHttpRequest(); xhr.open('POST',target);
     xhr.setRequestHeader('X-Video-Lab','1');
@@ -143,7 +146,7 @@ function request(target,payload,file){
     xhr.send(file||JSON.stringify(payload));
   });
 }
-function localSave(id){ try{ if(id)sessionStorage.setItem('framelab-job',id); else sessionStorage.removeItem('framelab-job'); }catch{} }
+function localSave(id){ if(browserMode)return; try{ if(id)sessionStorage.setItem('framelab-job',id); else sessionStorage.removeItem('framelab-job'); }catch{} }
 function selectedConfig(){
   const variants=state.rows.map(v=>({...v}));
   if(!variants.length)throw new Error('请添加至少一个方案。');
@@ -162,7 +165,7 @@ function selectedConfig(){
   return {variants,audio:$('audio').checked};
 }
 async function deleteJob(id){
-  const response=await fetch(`/api/jobs/${id}`,{method:'DELETE',headers:{'X-Video-Lab':'1'}});
+  const response=await apiFetch(`/api/jobs/${id}`,{method:'DELETE',headers:{'X-Video-Lab':'1'}});
   if(!response.ok&&response.status!==404) throw new Error((await response.json()).error||'无法清理本次文件。');
 }
 async function run(demo){
@@ -185,7 +188,7 @@ async function run(demo){
 }
 async function poll(id){
   while(state.id===id){
-    const response=await fetch(`/api/jobs/${id}`);
+    const response=await apiFetch(`/api/jobs/${id}`);
     if(!response.ok){ if(response.status===404){resetView();state.id=null;localSave(null);} throw new Error('找不到本地任务，服务可能已重启。'); }
     const job=await response.json(); update(job);
     if(job.state==='done'||job.state==='failed') return;
@@ -231,7 +234,8 @@ function results(job){
       const diff=(info.size/job.source.size-1)*100;
       tr.append(make('td',key==='source'?'':diff>0?'larger':'saved',key==='source'?'基准':`${diff===0?'':diff>0?'+':'−'}${unit(Math.abs(diff),2)}%`));
       tr.append(make('td','',seconds!==null?`${unit(seconds,2)} s`:'—'));
-      const dl=make('a','','下载'); dl.href=endpoint('media',key)+'?download=1'; dl.setAttribute('aria-label',`下载 ${title}`);
+      const dl=make('a','','下载'); dl.href=endpoint('media',key)+(browserMode?'':'?download=1'); dl.setAttribute('aria-label',`下载 ${title}`);
+      if(browserMode)dl.download=key==='source'?job.name:job.variants.find(v=>v.id===key).name;
       const cell=make('td'); cell.append(dl); tr.append(cell);
     }
     root.append(tr);
@@ -291,7 +295,7 @@ function fallback(c){
   if(state.master===c){pause();}
   loadFrame(c); controls();
 }
-function loadFrame(c){
+async function loadFrame(c){
   if(!c.fallback||state.play) return;
   const t=state.time.toFixed(4);
   if(c.frameKey===t) return;
@@ -305,7 +309,10 @@ function loadFrame(c){
     if(c.frameKey!==t)return;
     c.valid=false; c.placeholder.hidden=false; c.placeholder.textContent='当前时间点无法取帧'; drawSamples();
   };
-  img.src=endpoint('frame',c.key)+`?t=${t}`;
+  try{
+    const url=browserMode?await browserMode.frame(state.id,c.key,t):endpoint('frame',c.key)+`?t=${t}`;
+    if(state.cards.get(c.key)===c&&c.frameKey===t)img.src=url;
+  }catch{if(c.frameKey===t){c.frameKey='';c.placeholder.textContent=state.busy?'转码完成后查看静帧':'当前时间点无法取帧';}}
 }
 function queueFrames(){
   clearTimeout(state.frameTimer);
@@ -446,17 +453,19 @@ $('clear').onclick=async()=>{
 (async()=>{
   buttons();
   try{
-    const response=await fetch('/api/status'); if(!response.ok) throw new Error();
+    if(browserMode){notice('首次加载约 31 MB 转码引擎，视频不会上传。');badge('加载转码引擎','live');}
+    const response=await apiFetch('/api/status'); if(!response.ok) throw new Error();
     const status=await response.json();
     opts=status.formats||{};state.enabled=status.encoders; state.limit=status.max; formatGuide();
     if(!status.ready||!status.encoders.length||!Object.keys(opts).length) throw new Error();
     choosePreset('standard');
-    if(state.enabled.length<Object.keys(opts).length)notice('本机缺少部分编码器；下方格式说明列出缺项，选择器中不可用方式已禁用。');
-    const saved=sessionStorage.getItem('framelab-job');
+    if(state.enabled.length<Object.keys(opts).length)notice(browserMode?'网页引擎支持的格式已启用；其余方式在下方说明表中标明。':'本机缺少部分编码器；下方格式说明列出缺项，选择器中不可用方式已禁用。');
+    if(browserMode)badge('等待素材');
+    const saved=browserMode?null:sessionStorage.getItem('framelab-job');
     if(saved&&/^[a-f0-9]{32}$/.test(saved)){
       state.id=saved; state.busy=true; settings();
       try{await poll(saved);}catch(e){badge('等待素材');notice(e.message,true);}
       finally{state.busy=false;settings();}
     }
-  }catch{notice('本地服务不可用，请检查 FFmpeg 与 FFprobe。',true);badge('服务不可用','error');}
+  }catch(e){notice(browserMode?`网页引擎加载失败：${e.message||String(e)}。请使用新版 Chrome / Edge，刷新后重试。`:'本地服务不可用，请检查 FFmpeg 与 FFprobe。',true);badge('服务不可用','error');}
 })();

@@ -1,6 +1,16 @@
 # FrameLab · 视频压缩对比
 
-FrameLab 在本机把同一个视频编码成多个版本。原片和每个输出各自预览，不会二次压成一张拼接视频。无需账号、联网、数据库或 npm 依赖。
+FrameLab 将同一个视频编码成多个版本。原片和每个输出各自预览，并显示文件体积、码率和耗时。提供浏览器网站和 Python 本地工具两种运行方式。
+
+## 在线使用
+
+打开 **[FrameLab 转码网站](https://vipshao-arch.github.io/framelab/)**，选择视频和转码参数即可使用，无需安装 Python 或 FFmpeg。
+
+- 网站通过浏览器内的 FFmpeg WebAssembly 引擎处理视频，视频内容不上传到服务器。
+- 首次打开需要下载约 31 MB 引擎。建议使用新版 Chrome 或 Edge，先尝试短视频；浏览器版单个文件最大 128 MB。
+- 网页会检测引擎中的编码器并禁用不支持的方式。当前官方浏览器引擎不包含 `libaom-av1`，AV1 可使用 Python 本地版；以页面检测结果为准。
+- 转码期间请保持页面打开；刷新或关闭页面会清空结果，完成后及时下载。浏览器版速度取决于设备，单个方案最长处理十分钟。
+- 同步预览、参数说明、体积对比与逐项下载均可在网页使用。浏览器不支持直接播放的文件，可在转码完成后查看静帧。
 
 ## 获取
 
@@ -12,7 +22,7 @@ cd framelab
 python app.py
 ```
 
-运行后打开 <http://127.0.0.1:18765/>。本项目需要在本机运行 Python 和 FFmpeg 服务。
+Python 本地版运行后打开 <http://127.0.0.1:18765/>，需要本机 Python 和 FFmpeg。
 
 ## Windows 启动
 
@@ -61,3 +71,15 @@ FFmpeg 编码器的完整选项可在本机运行 `ffmpeg -h encoder=<编码器�
 ## 验证
 
 运行 `python -B -m unittest -v test_formats`，用短测试片验证本机可用编码器的默认参数、目标码率、质量 / 速度边界与采样组合。检查实际编码、位深、48 kHz 双声道音轨、下载和 PNG 静帧接口；FFV1 额外比较转换后像素是否一致。另运行 `node --check app.js` 检查前端语法。
+
+## 网站构建与部署
+
+```powershell
+npm ci --ignore-scripts
+npm run build
+python -m http.server 18767 --directory _site
+```
+
+在浏览器打开 <http://127.0.0.1:18767/> 预览网页版；运行 `npm run check:web` 验证示例转码、预览与下载流程。验证脚本使用 Playwright Chromium。
+
+推送到 GitHub 的 `main` 后，`.github/workflows/pages.yml` 自动构建 `_site` 并部署到 GitHub Pages。网站内的引擎和脚本从同一网站加载，无需第三方 CDN；构建阶段从 npm 获取固定版本依赖。格式说明从 Python 的同一份参数目录生成。第三方软件许可随网站提供在 `THIRD-PARTY-NOTICES.txt`，引擎来源为 [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)。

@@ -17,3 +17,7 @@ venv/
 .env.*
 Thumbs.db
 .DS_Store
+
+# Browser website build
+node_modules/
+_site/
