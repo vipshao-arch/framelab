@@ -1,0 +1,19 @@
+# Local video copies, transcodes and verification artifacts
+.framelab-data/
+.verify-*/
+.session_tmps/
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated distribution archives
+*.zip
+
+# Local settings and operating-system files
+.env
+.env.*
+Thumbs.db
+.DS_Store

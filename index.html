@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10141b">
+<title>FrameLab · 视频压缩对比</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="top-inner"><div class="brand"><span class="logo" aria-hidden="true">◫</span><strong>FrameLab</strong><span class="brand-divider"></span><span class="brand-desc">视频压缩对比</span></div><span class="local"><i></i>本地工作台</span></div></header>
+<main class="shell">
+<section class="hero" aria-labelledby="title"><div class="kicker"><span></span> VIDEO COMPRESSION LAB</div><h1 id="title">视频压缩<span>对比</span></h1><p>同一段视频，多种编码方案。在同一时间点比较画面细节和文件体积。</p></section>
+<div class="layout">
+<aside class="panel setup" aria-label="转码设置">
+<div class="step"><span class="step-no">01</span><h2>导入素材</h2></div>
+<label class="drop" id="drop" for="file"><span class="upload-icon" aria-hidden="true">↥</span><strong id="file-title">拖入视频，或点击选择</strong><small id="file-detail">MP4、MOV、WebM、MKV 等 · 最大 1 GB</small><input type="file" id="file" accept="video/*,.mkv,.avi,.flv,.wmv,.mxf,.ts,.m4v"></label>
+<button class="example" id="demo" type="button"><span aria-hidden="true">▷</span> 没有素材？试用示例视频</button>
+<div class="divider"></div>
+<div class="step"><span class="step-no">02</span><h2>设置编码方案</h2></div>
+<div class="presets" role="group" aria-label="快捷预设"><button type="button" data-preset="standard" class="selected" aria-pressed="true">常用编码</button><button type="button" data-preset="quality" aria-pressed="false">质量梯度</button><button type="button" data-preset="chroma" aria-pressed="false">色度采样</button><button type="button" data-preset="legacy" aria-pressed="false">传统格式</button><button type="button" data-preset="editing" aria-pressed="false">剪辑 / 无损</button></div>
+<p class="hint">每次可对比 1–8 个方案。<a href="#formats-title">查看全部格式与参数范围 ↓</a></p>
+<div id="variants"></div>
+<button class="add" id="add" type="button">＋ 添加方案</button>
+<p class="hint">不同编码的质量数值不能直接比较。范围为本工具开放值；转码保留原分辨率，必要时补齐像素。</p>
+<label class="audio"><input type="checkbox" id="audio" checked> 保留第一条音轨 <small>按方案重新编码</small></label>
+<button class="primary" id="start" type="button" disabled><span aria-hidden="true">▷</span> 开始转码 <b id="count"></b></button>
+<div id="notice" class="notice" role="status" hidden></div>
+</aside>
+<div class="work">
+<section class="panel compare" aria-labelledby="compare-title">
+<div class="section-head"><div class="step"><span class="step-no">03</span><h2 id="compare-title">同步画面对比</h2></div><span class="pill" id="state"><i></i> 等待素材</span></div>
+<div class="empty" id="empty">
+<div class="empty-art" aria-hidden="true"><div class="art-card art-back"><div class="scan"></div></div><div class="art-card art-front"><div class="scan"></div><div class="target"></div></div><span class="corner"></span></div>
+<h3>转码完成后，对照原片和各版本</h3><p>每格直接播放对应文件，不会二次压成一条对比视频。</p><div class="chips"><span>同步播放</span><span>逐帧查看</span><span>同位置放大</span></div>
+</div>
+<div id="session" hidden>
+<div class="source-head"><strong id="source-name"></strong><span id="source-info"></span></div>
+<div class="transport" role="group" aria-label="同步播放控件"><button class="play" id="play" type="button" aria-label="播放">▶</button><button id="back" type="button" title="后退一帧（按源视频平均帧率）" aria-label="后退一帧">‹</button><button id="forward" type="button" title="前进一帧（按源视频平均帧率）" aria-label="前进一帧">›</button><input id="timeline" aria-label="同步时间轴" type="range" min="0" max="1" step="0.001" value="0"><output id="stamp">0:00.00 / 0:00.00</output><label class="zoom-label" for="zoom">放大 <select id="zoom"><option value="0">关闭</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option></select></label></div>
+<p class="compare-note" id="compare-note">把指针移到任意画面，查看其他版本同一位置；点击可锁定取样点。</p>
+<div class="grid" id="grid"></div>
+</div>
+</section>
+<section class="panel report" aria-labelledby="result-title"><div class="section-head"><div class="step"><span class="step-no">04</span><h2 id="result-title">压缩结果</h2></div><button id="clear" type="button" class="quiet" hidden>清理本次文件</button></div><div id="result-empty" class="result-empty">生成结果后，这里会显示体积、码率和压缩比例。</div><div class="table-wrap" id="table-wrap" hidden><table><thead><tr><th>方案</th><th>体积</th><th>平均总码率</th><th>体积变化</th><th>耗时</th><th>文件</th></tr></thead><tbody id="results"></tbody></table></div></section>
+<section class="panel formats" aria-labelledby="formats-title"><div class="section-head"><div class="step"><span class="step-no">05</span><h2 id="formats-title">转码格式与参数说明</h2></div><span class="pill" id="format-count">检测本机编码器…</span></div><p class="guide-intro">编码决定画面压缩方式，MP4 / WebM / AVI 等是文件容器。下面列出本工具实际开放的参数；编码器自身可能还有其他选项。仅在选择质量或目标码率控制方式时应用对应参数，速度和采样始终生效。</p><div class="table-wrap"><table class="format-table"><thead><tr><th>编码 / 输出容器</th><th>本机支持</th><th>适用场景</th><th>参数范围与含义</th><th>预览兼容性</th></tr></thead><tbody id="format-guide"></tbody></table></div><p class="guide-intro">音轨统一输出为 48 kHz 双声道；取消保留音轨时输出无音频。目标视频码率不含音频及容器开销，结果表显示平均总码率。ProRes / FFV1 等格式可能比原片大，浏览器无法播放时仍可下载并查看静帧。</p></section>
+</div></div>
+<footer><span>FRAME<span class="accent">LAB</span> / LOCAL EDITION</span><span>视频与结果仅在此电脑处理</span></footer>
+</main>
+</body></html>
